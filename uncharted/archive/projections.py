@@ -47,7 +47,7 @@ def apply_event(session: Session, e: Event) -> None:
     if session.get(EventRow, e.event_id) is not None:
         return
 
-    session.add(_as_event_row(e))
+    session.add(_as_event_row(e)); session.flush()
 
     if e.kind == EventKind.CONCEPT_CREATED:
         session.add(ConceptRow(
@@ -154,16 +154,17 @@ def rebuild_robust(session: Session, events: Iterable[Event]) -> int:
         for e in pending:
             try:
                 apply_event(session, e)
+                session.commit()
                 applied += 1
                 progress = True
             except MissingDependency:
+                session.rollback()
                 still_pending.append(e)
         if not progress and still_pending:
             raise ReplayError(
                 f"Unresolvable dependencies for events: {[e.event_id for e in still_pending]}"
             )
         pending = still_pending
-    session.commit()
     return applied
 
 
