@@ -32,6 +32,13 @@ def build_default_registry() -> AdapterRegistry:
     # Skeptic uses Groq if available (provider independence), else falls back to default
     skeptic_adapter = "groq" if os.environ.get("GROQ_API_KEY") else default
     reg.bind_role("skeptic", skeptic_adapter)
+    import logging
+    logging.getLogger("uvicorn.error").info(
+        "AdapterRegistry: default=%s skeptic=%s gemini_key=%s groq_key=%s",
+        default, skeptic_adapter,
+        bool(os.environ.get("GEMINI_API_KEY")),
+        bool(os.environ.get("GROQ_API_KEY")),
+    )
     return reg
 
 
