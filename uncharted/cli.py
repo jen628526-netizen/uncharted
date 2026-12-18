@@ -15,11 +15,17 @@ from .models.registry import AdapterRegistry
 
 
 def build_default_registry() -> AdapterRegistry:
+    import os
     reg = AdapterRegistry()
     reg.register_adapter("null", NullAdapter())
+    default = "null"
+    if os.environ.get("GEMINI_API_KEY"):
+        from .models.adapters.gemini_adapter import GeminiAdapter
+        reg.register_adapter("gemini", GeminiAdapter())
+        default = "gemini"
     for role in ("cartographer", "anomaly_hunter", "connection_engine",
                  "hypothesis_generator", "skeptic", "investigator"):
-        reg.bind_role(role, "null")
+        reg.bind_role(role, default)
     return reg
 
 
