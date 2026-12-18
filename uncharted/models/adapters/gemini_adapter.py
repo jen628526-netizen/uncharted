@@ -44,13 +44,24 @@ class GeminiAdapter:
         self._client = httpx.AsyncClient(timeout=60.0)
 
     async def complete(self, req: CompletionRequest) -> CompletionResponse:
+        import asyncio
         payload = self._build_payload(req)
         url = f"{API_BASE}/{self._model}:generateContent?key={self._api_key}"
-        try:
-            r = await self._client.post(url, json=payload)
-            r.raise_for_status()
-        except httpx.HTTPError as exc:
-            raise AdapterError(f"Gemini HTTP error: {exc}") from exc
+        last_exc = None
+        for attempt in range(4):
+            try:
+                r = await self._client.post(url, json=payload)
+                if r.status_code in (429, 500, 502, 503, 504):
+                    last_exc = f"HTTP {r.status_code}"
+                    await asyncio.sleep(2 * (attempt + 1))
+                    continue
+                r.raise_for_status()
+                break
+            except httpx.HTTPError as exc:
+                last_exc = str(exc)
+                await asyncio.sleep(2 * (attempt + 1))
+        else:
+            raise AdapterError(f"Gemini HTTP error after retries: {last_exc}")
         data = r.json()
         try:
             text = data["candidates"][0]["content"]["parts"][0]["text"]
