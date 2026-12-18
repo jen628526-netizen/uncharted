@@ -25,7 +25,7 @@ API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
 class GeminiAdapter:
-    def __init__(self, model: str = "gemini-2.0-flash", api_key: str | None = None) -> None:
+    def __init__(self, model: str = "gemini-3.5-flash-lite", api_key: str | None = None) -> None:
         self.descriptor = ModelDescriptor(
             name="gemini",
             version=model,
