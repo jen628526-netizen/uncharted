@@ -65,6 +65,8 @@ def build_resume_packet(store: Store, limit: int = 20) -> ResumePacket:
                     skeptic_by_hyp.setdefault(fid, []).append({
                         "passed": payload["skeptic_passed"],
                         "objections": payload.get("objections", []),
+                        "model": (sr.provenance or {}).get("model", "unknown"),
+                        "actor_ref": sr.actor_ref,
                     })
 
         for hr in hyp_rows:
@@ -76,6 +78,8 @@ def build_resume_packet(store: Store, limit: int = 20) -> ResumePacket:
                 "statement": (hr.payload or {}).get("statement", ""),
                 "skeptic_passed": passed,
                 "objections": objections,
+                "skeptic_models": list({r.get("model", "unknown") for r in reviews}),
+                "skeptic_actors": list({r.get("actor_ref", "") for r in reviews}),
             })
 
         for src in s.scalars(select(SourceRow)):
