@@ -32,6 +32,8 @@ class Lifecycle:
         self._store = store
         self._log = log
         self._registry = registry
+        from ..sources.service import SourceService
+        self._source_service = SourceService(store, log)
 
     async def run_cycle(self, *, research_question: str,
                         adapter_overrides: dict[str, str] | None = None) -> CycleReport:

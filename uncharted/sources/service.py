@@ -120,6 +120,22 @@ class SourceService:
         return self._mark_unavailable(identifier=identifier,
             reason="network retrieval not enabled", actor_ref="system:source_service")
 
+    def ensure_retrieved(self, identifier: str) -> str | None:
+        """If identifier looks like arXiv, try to fetch it. Returns source_id if citable, else None.
+
+        Never raises — network failures become SOURCE_UNAVAILABLE events.
+        """
+        # Already known?
+        if self.is_citable(identifier):
+            return "existing"
+        # arXiv ID patterns: arXiv:1234.5678, arxiv:1234.5678, or bare 1234.56789
+        import re
+        m = re.match(r"^(?:arxiv:)?(\d{4}\.\d{4,5})(?:v\d+)?$", identifier.strip(), re.IGNORECASE)
+        if m:
+            self.retrieve_arxiv(identifier=f"arXiv:{m.group(1)}")
+            return "fetched" if self.is_citable(f"arXiv:{m.group(1)}") else None
+        return None
+
     def is_citable(self, identifier: str) -> bool:
         with self._store.session() as s:
             stmt = select(SourceRow).where(SourceRow.identifier == identifier)
