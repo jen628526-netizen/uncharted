@@ -107,7 +107,7 @@ class Store:
         turso_token = os.environ.get("TURSO_AUTH_TOKEN")
         if turso_url and turso_token:
             self._engine = create_engine(
-                f"sqlite+libsql://{turso_url.removeprefix('libsql://')}",
+                f"sqlite+libsql://{turso_url.removeprefix('libsql://')}?secure=true",
                 connect_args={"auth_token": turso_token},
                 future=True,
             )
