@@ -21,7 +21,7 @@ API_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
 class GroqAdapter:
-    def __init__(self, model: str = "llama-3.3-70b-versatile", api_key: str | None = None) -> None:
+    def __init__(self, model: str = "openai/gpt-oss-120b", api_key: str | None = None) -> None:
         self.descriptor = ModelDescriptor(
             name="groq",
             version=model,
