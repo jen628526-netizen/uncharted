@@ -53,7 +53,12 @@ class AnomalyHunter:
         req = CompletionRequest(
             messages=[
                 Message(role=Role.SYSTEM, content=self._prompt_text or "Anomaly Hunter"),
-                Message(role=Role.USER, content=request.research_question),
+                Message(role=Role.USER, content=(
+                    request.research_question
+                    + "\n\nIMPORTANT: source ids MUST exist in the system's source index. "
+                    "If you have no retrieved sources, leave supporting_source_ids as []. "
+                    "Do NOT invent citations, author-year references, or PMIDs."
+                )),
             ],
             temperature=0.0,
         )
