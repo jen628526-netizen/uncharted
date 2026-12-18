@@ -49,12 +49,22 @@ class HypothesisGenerator:
 
     async def run(self, view: ArchiveView, request: HypothesisGeneratorRequest,
                   adapter: ModelAdapter) -> list[Event]:
+        user_msg = (
+            f"Research question: {request.research_question}\n\n"
+            "Generate at least ONE concrete, falsifiable scientific hypothesis "
+            "relevant to this question. For each hypothesis, populate every field "
+            "of the schema with real content — especially falsification_criteria, "
+            "competing_hypotheses, and prior_art_check. "
+            "Do NOT return an empty list. "
+            "Leave supporting_source_ids and counterevidence_source_ids as empty arrays [] "
+            "(do not invent citations)."
+        )
         req = CompletionRequest(
             messages=[
                 Message(role=Role.SYSTEM, content=self._prompt_text or "Hypothesis Generator"),
-                Message(role=Role.USER, content=request.research_question),
+                Message(role=Role.USER, content=user_msg),
             ],
-            temperature=0.0,
+            temperature=0.3,
         )
         out: HypothesisGeneratorOutput = await adapter.complete_structured(req, HypothesisGeneratorOutput)  # type: ignore
 
