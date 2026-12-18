@@ -60,8 +60,61 @@ class SourceService:
         return event
 
     def retrieve_arxiv(self, *, identifier: str, **_: Any) -> Event:
-        return self._mark_unavailable(identifier=identifier,
-            reason="network retrieval not enabled", actor_ref="system:source_service")
+        """Fetch a paper's metadata from arXiv and record it.
+
+        identifier is either 'arXiv:1234.5678' or '1234.5678'.
+        Fetches the Atom feed, hashes its title+abstract (stable content),
+        and records a SOURCE_RETRIEVED event if found.
+        """
+        import httpx
+        arxiv_id = identifier.split(":")[-1].strip()
+        url = f"http://export.arxiv.org/api/query?id_list={arxiv_id}"
+        try:
+            r = httpx.get(url, timeout=15.0)
+            r.raise_for_status()
+        except Exception as exc:
+            return self._mark_unavailable(
+                identifier=identifier,
+                reason=f"arxiv fetch failed: {exc}",
+                actor_ref="system:source_service",
+            )
+        xml = r.text
+        if "<entry>" not in xml:
+            return self._mark_unavailable(
+                identifier=identifier,
+                reason="arxiv: no entry for id",
+                actor_ref="system:source_service",
+            )
+        # crude extraction - sufficient for hashing and provenance
+        import re
+        title_m = re.search(r"<title>([^<]+)</title>", xml)
+        summary_m = re.search(r"<summary>([^<]+)</summary>", xml)
+        published_m = re.search(r"<published>(\d{4})", xml)
+        title = title_m.group(1).strip() if title_m else arxiv_id
+        summary = summary_m.group(1).strip() if summary_m else ""
+        year = int(published_m.group(1)) if published_m else None
+        content_hash = sha256_bytes((title + "\n" + summary).encode("utf-8"))
+
+        event = make_event(
+            actor=Actor.SOURCE_SERVICE,
+            actor_ref="system:source_service",
+            kind=EventKind.SOURCE_RETRIEVED,
+            subject_id=uuid.uuid4().hex,
+            payload={
+                "kind": "arxiv",
+                "identifier": f"arXiv:{arxiv_id}",
+                "title": title,
+                "authors": [],
+                "year": year,
+                "retrieved_at": utcnow().isoformat(),
+                "content_hash": content_hash,
+                "retrieval_method": "arxiv_api",
+                "local_path": None,
+            },
+            provenance=ProvenanceBuilder().note(f"arxiv atom fetch: {arxiv_id}").source(content_hash).build(),
+        )
+        self._append_and_project(event)
+        return event
 
     def retrieve_crossref(self, *, identifier: str, **_: Any) -> Event:
         return self._mark_unavailable(identifier=identifier,
