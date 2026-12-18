@@ -84,7 +84,12 @@ def build_resume_packet(store: Store, limit: int = 20) -> ResumePacket:
                 "content_hash": src.content_hash,
             })
 
+        seen_names: set[str] = set()
         for c in s.scalars(select(ConceptRow)):
+            key = (c.name or "").strip().lower()
+            if key in seen_names:
+                continue
+            seen_names.add(key)
             packet.concepts.append({"name": c.name, "domain": c.domain})
 
         recent = list(s.scalars(
