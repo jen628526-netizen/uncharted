@@ -54,6 +54,12 @@ class Lifecycle:
 
         report.notes.append("Source retrieval not invoked: local fixtures required.")
 
+        # Seed real sources from PubMed for this question (auto)
+        src_events = self._source_service.search_pubmed(query=research_question, max_results=5)
+        self._append_all(src_events)
+        report.events.extend(src_events)
+        report.stages_run.append("source_retrieval")
+
         ah = AnomalyHunter(prompt_id="anomaly_hunter.v1")
         ah_events = await ah.run(
             self._view(),

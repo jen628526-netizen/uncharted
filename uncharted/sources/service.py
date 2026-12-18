@@ -136,6 +136,28 @@ class SourceService:
             return "fetched" if self.is_citable(f"arXiv:{m.group(1)}") else None
         return None
 
+    def search_pubmed(self, *, query: str, max_results: int = 5) -> list[Event]:
+        import httpx
+        events: list[Event] = []
+        try:
+            r = httpx.get(
+                "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
+                params={"db": "pubmed", "term": query, "retmax": max_results, "retmode": "json"},
+                timeout=20.0,
+            )
+            r.raise_for_status()
+            ids = r.json().get("esearchresult", {}).get("idlist", [])
+        except Exception as exc:
+            events.append(self._mark_unavailable(
+                identifier=f"pubmed-search:{query[:40]}",
+                reason=f"pubmed search failed: {exc}",
+                actor_ref="system:source_service",
+            ))
+            return events
+        for pmid in ids:
+            events.append(self.retrieve_pubmed(identifier=f"PMID:{pmid}"))
+        return events
+
     def is_citable(self, identifier: str) -> bool:
         with self._store.session() as s:
             stmt = select(SourceRow).where(SourceRow.identifier == identifier)
