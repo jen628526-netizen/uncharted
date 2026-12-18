@@ -12,6 +12,7 @@ dependencies = [
     "sqlalchemy>=2.0",
     "fastapi>=0.110",
     "uvicorn>=0.29",
+    "sqlalchemy-libsql>=0.2",
 ]
 
 [project.optional-dependencies]

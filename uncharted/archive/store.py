@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -101,7 +103,16 @@ class LedgerHistoryRow(Base):
 class Store:
     def __init__(self, db_path: Path) -> None:
         db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._engine = create_engine(f"sqlite:///{db_path}", future=True)
+        turso_url = os.environ.get("TURSO_DATABASE_URL")
+        turso_token = os.environ.get("TURSO_AUTH_TOKEN")
+        if turso_url and turso_token:
+            self._engine = create_engine(
+                f"sqlite+libsql://{turso_url.removeprefix('libsql://')}",
+                connect_args={"auth_token": turso_token},
+                future=True,
+            )
+        else:
+            self._engine = create_engine(f"sqlite:///{db_path}", future=True)
 
         @event.listens_for(self._engine, "connect")
         def _set_sqlite_pragma(dbapi_connection, _):
