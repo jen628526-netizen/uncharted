@@ -116,6 +116,54 @@ class SourceService:
         self._append_and_project(event)
         return event
 
+    def retrieve_pubmed(self, *, identifier: str, **_: Any) -> Event:
+        import httpx, re
+        pmid = re.sub(r"^PMID:", "", identifier, flags=re.IGNORECASE).strip()
+        if not pmid.isdigit():
+            return self._mark_unavailable(
+                identifier=identifier,
+                reason=f"not a valid PMID: {identifier}",
+                actor_ref="system:source_service",
+            )
+        url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id={pmid}&retmode=json"
+        try:
+            r = httpx.get(url, timeout=15.0)
+            r.raise_for_status()
+            data = r.json()
+            result = data.get("result", {}).get(pmid, {})
+            title = result.get("title", pmid)
+            pubdate = result.get("pubdate", "")
+            year_m = re.search(r"(\d{4})", pubdate)
+            year = int(year_m.group(1)) if year_m else None
+            authors_list = [a.get("name", "") for a in result.get("authors", [])]
+            content_hash = sha256_bytes((title + "\n" + pubdate).encode("utf-8"))
+        except Exception as exc:
+            return self._mark_unavailable(
+                identifier=identifier,
+                reason=f"pubmed fetch failed: {exc}",
+                actor_ref="system:source_service",
+            )
+        event = make_event(
+            actor=Actor.SOURCE_SERVICE,
+            actor_ref="system:source_service",
+            kind=EventKind.SOURCE_RETRIEVED,
+            subject_id=uuid.uuid4().hex,
+            payload={
+                "kind": "pubmed",
+                "identifier": f"PMID:{pmid}",
+                "title": title,
+                "authors": authors_list,
+                "year": year,
+                "retrieved_at": utcnow().isoformat(),
+                "content_hash": content_hash,
+                "retrieval_method": "pubmed_esummary",
+                "local_path": None,
+            },
+            provenance=ProvenanceBuilder().note(f"pubmed fetch: {pmid}").source(content_hash).build(),
+        )
+        self._append_and_project(event)
+        return event
+
     def retrieve_crossref(self, *, identifier: str, **_: Any) -> Event:
         return self._mark_unavailable(identifier=identifier,
             reason="network retrieval not enabled", actor_ref="system:source_service")
