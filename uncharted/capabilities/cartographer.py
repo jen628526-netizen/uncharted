@@ -89,9 +89,21 @@ class Cartographer:
 
         events: list[Event] = []
         name_to_id: dict[str, str] = {}
+
+        # Build an index of existing concepts by normalized name
+        existing_by_name: dict[str, str] = {}
+        for cid, row in view.concepts.items():
+            existing_by_name[(row.name or "").strip().lower()] = cid
+
         for c in out.concepts:
+            norm = c.name.strip().lower()
+            if norm in existing_by_name:
+                # Reuse the existing concept; do not emit a duplicate
+                name_to_id[norm] = existing_by_name[norm]
+                continue
             cid = uuid.uuid4().hex
-            name_to_id[c.name.lower()] = cid
+            name_to_id[norm] = cid
+            existing_by_name[norm] = cid
             events.append(make_event(
                 actor=Actor.CAPABILITY,
                 actor_ref=f"cartographer:{adapter.descriptor.name}",

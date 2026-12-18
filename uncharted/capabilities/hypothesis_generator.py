@@ -68,6 +68,21 @@ class HypothesisGenerator:
         events: list[Event] = []
         known_sources = set(view.source_identifiers())
 
+        if not out.hypotheses:
+            events.append(make_event(
+                actor=Actor.CAPABILITY,
+                actor_ref=f"hypothesis_generator:{adapter.descriptor.name}",
+                kind=EventKind.CHRONICLE_ENTRY,
+                subject_id=uuid.uuid4().hex,
+                payload={
+                    "note": "hypothesis_generator produced zero hypotheses for this question",
+                    "question": request.research_question,
+                    "reason": "model returned empty list",
+                },
+                provenance=prov,
+            ))
+            return events
+
         for h in out.hypotheses:
             bad = [s for s in (h.supporting_source_ids + h.counterevidence_source_ids)
                    if s not in known_sources]
