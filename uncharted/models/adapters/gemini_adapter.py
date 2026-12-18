@@ -77,6 +77,7 @@ class GeminiAdapter:
             f"\n\nRespond with ONLY a JSON object matching this schema. "
             f"No prose, no markdown fences:\n{schema_json}"
         )
+        augmented.extra["json_mode"] = True
         resp = await self.complete(augmented)
         text = resp.text.strip()
         if text.startswith("```"):
@@ -107,12 +108,15 @@ class GeminiAdapter:
             "contents": contents,
             "generationConfig": {
                 "temperature": req.temperature,
+                "maxOutputTokens": req.max_tokens or 8192,
             },
         }
         if system_parts:
             payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
         if req.max_tokens:
             payload["generationConfig"]["maxOutputTokens"] = req.max_tokens
+        if req.extra.get("json_mode"):
+            payload["generationConfig"]["responseMimeType"] = "application/json"
         return payload
 
     async def aclose(self) -> None:
