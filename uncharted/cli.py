@@ -23,9 +23,15 @@ def build_default_registry() -> AdapterRegistry:
         from .models.adapters.gemini_adapter import GeminiAdapter
         reg.register_adapter("gemini", GeminiAdapter())
         default = "gemini"
+    if os.environ.get("GROQ_API_KEY"):
+        from .models.adapters.groq_adapter import GroqAdapter
+        reg.register_adapter("groq", GroqAdapter())
     for role in ("cartographer", "anomaly_hunter", "connection_engine",
-                 "hypothesis_generator", "skeptic", "investigator"):
+                 "hypothesis_generator", "investigator"):
         reg.bind_role(role, default)
+    # Skeptic uses Groq if available (provider independence), else falls back to default
+    skeptic_adapter = "groq" if os.environ.get("GROQ_API_KEY") else default
+    reg.bind_role("skeptic", skeptic_adapter)
     return reg
 
 
